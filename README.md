@@ -78,10 +78,12 @@ const rawStatus: 'pending' | 'approved' | 'rejected' =
 
 ## Zod integration
 
-The `ts-symbol-enum/zod` entry point adds a `.zod` schema to each enum. It
-validates raw values and returns the matching symbol member:
+The optional `ts-symbol-enum/zod` entry point adds a `.zod` codec to each enum.
+It accepts the enum's raw values and decodes them to symbol members. Since it
+is a regular Zod schema, you can use it in object schemas and unions:
 
 ```ts
+import { z } from 'zod';
 import { SymbolEnum } from 'ts-symbol-enum/zod';
 
 const Status = SymbolEnum(
@@ -90,15 +92,55 @@ const Status = SymbolEnum(
   [class { static readonly APPROVED: unique symbol; }, 'approved'],
 );
 
+const StatusRecord = z.object({
+  status: Status.zod,
+});
+
+const record = StatusRecord.parse({ status: 'approved' });
+record.status === Status.APPROVED; // true
+
 const status = Status.zod.parse('approved'); // Status.APPROVED
 const result = Status.zod.safeParse('unknown'); // { success: false, ... }
 const rawStatus = Status.zod.encode(Status.APPROVED); // 'approved'
 ```
 
-The `.zod` property is a Zod codec: it validates raw values and decodes them to
-enum symbols, while `.encode` validates symbols and converts them back to raw
-values. Invalid inputs produce errors that include the enum name and expected
-members or raw values.
+`Status.zodValues` is a frozen, null-prototype object with one schema per
+member. Each schema accepts only that exact symbol and preserves its unique
+symbol type. Pipe the codec through one of these schemas to parse a raw value
+and narrow the result to a specific member:
+
+```ts
+const EventSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: Status.zodValues.PENDING,
+    createdAt: z.string(),
+  }),
+  z.object({
+    status: Status.zodValues.APPROVED,
+    approvedBy: z.string(),
+  }),
+]);
+
+type Event = z.output<typeof EventSchema>;
+
+const event = EventSchema.parse({
+  status: 'approved',
+  approvedBy: 'Ada',
+});
+
+if (event.status === Status.APPROVED) {
+  event.approvedBy; // string
+}
+```
+
+The `kind` field selects the Zod branch; the decoded `status` symbol also
+narrowly identifies the matching output variant. Use `Status.zodValues.PENDING`
+directly when validating an existing symbol rather than parsing a raw value.
+
+The codec's `.encode` method validates a symbol and converts it back to its raw
+value; `.parse` and `.decode` validate raw values and return symbols. Validation
+errors include the enum name and expected raw values or symbols. This
+integration uses Zod 4.4 or later.
 
 The declaration also creates numeric properties, so `Status[0]` is
 `Status.PENDING`, and named properties, so `Status.PENDING` is the preferred

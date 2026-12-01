@@ -1,5 +1,30 @@
 import type { ClassAndValuePairs, ValidateClassAndValuePairs, EnumObjectType } from './util.mts';
 
+export function rawValueDescription(value: unknown): string {
+  if (typeof value === 'number') {
+    return `${value}`;
+  }
+  if (typeof value === 'string') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint') {
+    return `${value}n`;
+  }
+  if (typeof value === 'symbol') {
+    return value.description === undefined ? 'Symbol()' : `Symbol(${JSON.stringify(value.description)})`;
+  }
+  if (value === null) {
+    return 'null';
+  }
+  if (value === undefined) {
+    return 'undefined';
+  }
+  if (typeof value === 'function') {
+    return '[function]';
+  }
+  return '[object]';
+}
+
 export function SymbolEnumUnfrozen<
   const N extends string,
   const E extends ClassAndValuePairs,
@@ -46,30 +71,7 @@ export function SymbolEnumUnfrozen<
     record[key] = symbolValue;
     record[index++] = symbolValue;
   }
-  const rawValuesDescription = rawValues.map((value) => {
-    if (typeof value === 'number') {
-      return `${value}`;
-    }
-    if (typeof value === 'string') {
-      return JSON.stringify(value);
-    }
-    if (typeof value === 'bigint') {
-      return `${value}n`;
-    }
-    if (typeof value === 'symbol') {
-      return value.description === undefined ? 'Symbol()' : `Symbol(${JSON.stringify(value.description)})`;
-    }
-    if (value === null) {
-      return 'null';
-    }
-    if (value === undefined) {
-      return 'undefined';
-    }
-    if (typeof value === 'function') {
-      return '[function]';
-    }
-    return '[object]';
-  }).join(', ');
+  const rawValuesDescription = rawValues.map(rawValueDescription).join(', ');
 
   const enumObject: EnumObjectType<N, E> = Object.create(null);
 
