@@ -61,6 +61,7 @@ type _ = [
   Assert<Equal<typeof TestEnum.valuesArray, readonly [typeof TestEnum.A, typeof TestEnum.B]>>,
   Assert<Equal<typeof TestEnum.rawValuesArray, readonly [10, 20]>>,
   Assert<Equal<typeof TestEnum.entriesArray, readonly [readonly ['A', typeof TestEnum.A], readonly ['B', typeof TestEnum.B]]>>,
+  Assert<Equal<typeof TestEnum.rawValuesDescription, string>>,
   Assert<Equal<typeof TestEnum.parse, (value: unknown) => typeof TestEnum.A | typeof TestEnum.B>>,
   Assert<Equal<typeof TestEnum.unparse, (symbolValue: typeof TestEnum.A | typeof TestEnum.B) => 10 | 20>>,
   Assert<Equal<typeof TestEnum.keyOf, (symbolValue: typeof TestEnum.A | typeof TestEnum.B) => 'A' | 'B'>>,
@@ -117,6 +118,7 @@ suite('SymbolEnum runtime tests', () => {
     assert.deepStrictEqual(TestEnum.valuesArray, [TestEnum.A, TestEnum.B]);
     assert.deepStrictEqual(TestEnum.rawValuesArray, [10, 20]);
     assert.deepStrictEqual(TestEnum.entriesArray, [['A', TestEnum.A], ['B', TestEnum.B]]);
+    assert.strictEqual(TestEnum.rawValuesDescription, '10, 20');
     assert.strictEqual(typeof TestEnum.parse, 'function');
     assert.strictEqual(typeof TestEnum.tryParse, 'function');
     assert.strictEqual(typeof TestEnum.unparse, 'function');

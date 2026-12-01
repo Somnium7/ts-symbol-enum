@@ -36,7 +36,7 @@ npm install ts-symbol-enum
 The package is ESM-only and currently requires Node.js 22 or newer and TypeScript 5.9 or newer.
 
 The optional Zod entry point is available as `ts-symbol-enum/zod`. Install Zod
-in the consuming project to use it:
+4.1 or later in the consuming project to use it:
 
 ```sh
 npm install zod
@@ -75,6 +75,30 @@ const status: Status = Status.parse('approved');
 const rawStatus: 'pending' | 'approved' | 'rejected' =
   Status.unparse(status);
 ```
+
+## Zod integration
+
+The `ts-symbol-enum/zod` entry point adds a `.zod` schema to each enum. It
+validates raw values and returns the matching symbol member:
+
+```ts
+import { SymbolEnum } from 'ts-symbol-enum/zod';
+
+const Status = SymbolEnum(
+  'Status',
+  [class { static readonly PENDING: unique symbol; }, 'pending'],
+  [class { static readonly APPROVED: unique symbol; }, 'approved'],
+);
+
+const status = Status.zod.parse('approved'); // Status.APPROVED
+const result = Status.zod.safeParse('unknown'); // { success: false, ... }
+const rawStatus = Status.zod.encode(Status.APPROVED); // 'approved'
+```
+
+The `.zod` property is a Zod codec: it validates raw values and decodes them to
+enum symbols, while `.encode` validates symbols and converts them back to raw
+values. Invalid inputs produce errors that include the enum name and expected
+members or raw values.
 
 The declaration also creates numeric properties, so `Status[0]` is
 `Status.PENDING`, and named properties, so `Status.PENDING` is the preferred

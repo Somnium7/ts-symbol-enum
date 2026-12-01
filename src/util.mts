@@ -85,6 +85,7 @@ export type EnumObjectType<N extends string, E extends ClassAndValuePairs> =
     readonly valuesArray: SymbolValuesTuple;
     readonly rawValuesArray: ValueTuple;
     readonly entriesArray: SymbolEntriesTuple;
+    readonly rawValuesDescription: string;
     parse(rawValue: unknown): SymbolValuesTuple[number];
     tryParse(rawValue: unknown): SymbolValuesTuple[number] | undefined;
     isValidValue(rawValue: unknown): rawValue is ValueTuple[number];
