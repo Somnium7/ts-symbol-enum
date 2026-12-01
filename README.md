@@ -133,18 +133,7 @@ if (event.status === Status.APPROVED) {
 }
 ```
 
-The `kind` field selects the Zod branch; the decoded `status` symbol also
-narrowly identifies the matching output variant. Use `Status.zodValues.PENDING`
-directly when validating an existing symbol rather than parsing a raw value.
-
-The codec's `.encode` method validates a symbol and converts it back to its raw
-value; `.parse` and `.decode` validate raw values and return symbols. Validation
-errors include the enum name and expected raw values or symbols. This
-integration uses Zod 4.4 or later.
-
-The declaration also creates numeric properties, so `Status[0]` is
-`Status.PENDING`, and named properties, so `Status.PENDING` is the preferred
-form for normal application code.
+Note that due to limitations in `zod`, `z.discriminatedUnion` cannot be used together with enums which have raw values that are not primitive types or symbols. In such cases, `z.union` can be used instead.
 
 ## Select individual members
 

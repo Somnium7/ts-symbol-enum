@@ -3,12 +3,16 @@ import type { SymbolEnum as SymbolEnumType } from '../index.mts';
 import type { ClassAndValuePairs, ValidateClassAndValuePairs, EnumObjectType, Prettify, InfoFromClassAndValuePairs } from '../util.mts';
 import { z } from 'zod';
 
-type ZodCustomCodec<A, B> = z.ZodCodec<z.ZodCustom<A, A>, z.ZodCustom<B, B>>;
+type ZodCustomCodec<R, S> = z.ZodCodec<z.ZodCustom<R, R>, z.ZodCustom<S, S>>;
+type ZodLiteralOrCustom<R> = R extends z.util.Literal ? z.ZodLiteral<R> : z.ZodCustom<R, R>;
+type ZodLiteralOrCustomCodec<R, S> = z.ZodCodec<
+  ZodLiteralOrCustom<R>,
+  z.ZodCustom<S, S>
+>;
 
 type ZodEnumValuesType<E extends ClassAndValuePairs> = Prettify<{
-  readonly [Info in InfoFromClassAndValuePairs<E>[number] as Info[0]]: ZodCustomCodec<Info[1], Info[2]>;
+  readonly [Info in InfoFromClassAndValuePairs<E>[number] as Info[0]]: ZodLiteralOrCustomCodec<Info[1], Info[2]>;
 }>;
-
 
 type SymbolEnumGen = {
   name: string;
@@ -22,23 +26,37 @@ type SymbolEnumGen = {
   unparse(value: symbol): unknown;
 };
 
+// z.discriminatedUnion works only with literal values, so we need to create literals primitive raw values and custom schemas for others.
+function createLiteralOrCustom<RawValue>(name: string, rawValue: RawValue): ZodLiteralOrCustom<RawValue> {
+  if (rawValue === undefined
+    || rawValue === null
+    || typeof rawValue === 'number'
+    || typeof rawValue === 'bigint'
+    || typeof rawValue === 'string'
+    || typeof rawValue === 'boolean'
+  ) {
+    return z.literal(rawValue as unknown as z.util.Literal) as ZodLiteralOrCustom<RawValue>;
+  }
+  return z.custom<RawValue>(
+    (val: unknown): val is RawValue => val === rawValue || (val !== val && rawValue !== rawValue),
+    { message: `Invalid raw value for ${name}! Expected: ${rawValueDescription(rawValue)}.` },
+  ) as ZodLiteralOrCustom<RawValue>;
+}
+
 function createZodEnumLiteral<RawValue, SymbolValue extends symbol>(
   name: string,
   rawValue: RawValue,
   symbolValue: SymbolValue,
-): ZodCustomCodec<RawValue, SymbolValue> {
+): ZodLiteralOrCustomCodec<RawValue, SymbolValue> {
   return z.codec(
-    z.custom<RawValue>(
-      (val: unknown): val is RawValue => val === rawValue || (val !== val && rawValue !== rawValue),
-      { message: `Invalid raw value for ${name}! Expected: ${rawValueDescription(rawValue)}.` },
-    ),
+    createLiteralOrCustom(name, rawValue),
     z.custom<SymbolValue>(
       (val: unknown): val is SymbolValue => val === symbolValue,
       { message: `Invalid symbol value for ${name}!.` },
     ),
     {
       decode: (): SymbolValue => symbolValue,
-      encode: (): RawValue => rawValue,
+      encode: (): never => rawValue as never, // Tricky to cast because of conditional type
     },
   );
 }
@@ -98,15 +116,3 @@ export function SymbolEnum<
 }
 
 export type SymbolEnum<T extends { readonly entriesArray: readonly (readonly [string, symbol])[] }, K> = SymbolEnumType<T, K>;
-
-
-const stringToBigInt = z.codec(z.string(), z.bigint(), {
-  decode: (str) => BigInt(str),
-  encode: (bigint) => bigint.toString(),
-});
-
-stringToBigInt.decode("12345");  // => 12345n
-stringToBigInt.parse("12345");  // => 12345n
-stringToBigInt.encode(12345n);   // => "12345"
-
-
