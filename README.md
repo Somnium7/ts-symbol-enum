@@ -35,6 +35,17 @@ npm install ts-symbol-enum
 
 The package is ESM-only and currently requires Node.js 22 or newer and TypeScript 5.9 or newer.
 
+The optional Zod entry point is available as `ts-symbol-enum/zod`. Install Zod
+in the consuming project to use it:
+
+```sh
+npm install zod
+```
+
+```ts
+import { SymbolEnum } from 'ts-symbol-enum/zod';
+```
+
 ## Quick start
 
 ```ts

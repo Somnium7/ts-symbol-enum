@@ -1,6 +1,6 @@
 {
   "name": "ts-symbol-enum",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "description": "TypeScript Symbol Enum",
   "author": "Somnium7",
   "repository": {
@@ -12,6 +12,9 @@
     "enum",
     "symbol",
     "type-safe",
+    "type-safety",
+    "zod",
+    "validation",
     "erasableSyntaxOnly"
   ],
   "bugs": {
@@ -26,9 +29,18 @@
     "test": "node --test --experimental-test-coverage --enable-source-maps \"./build/**/*.test.mjs\"",
     "prepack": "npm run build && npm test"
   },
+  "peerDependencies": {
+    "zod": "^3.0.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/node": "^26.2.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
   },
   "files": [
     "/build",
@@ -44,6 +56,10 @@
         "default": "./build/index.mjs",
         "types": "./build/index.d.mts"
       }
+    },
+    "./zod": {
+      "types": "./build/zod/index.d.mts",
+      "import": "./build/zod/index.mjs"
     }
   }
 }
