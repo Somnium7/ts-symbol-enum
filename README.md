@@ -3,12 +3,13 @@
 [NPM](https://www.npmjs.com/package/ts-symbol-enum) | [GitHub](https://github.com/Somnium7/ts-symbol-enum) | [MIT License](https://github.com/Somnium7/ts-symbol-enum/blob/main/LICENSE)
 
 `ts-symbol-enum` creates immutable, enum-like objects whose members are distinct
-symbol values and distinct TypeScript types. Each member also has an arbitrary
-raw value for parsing, validation, and serialization.
+symbol values and distinct TypeScript types. Give each member a raw value, then
+use the generated API to validate raw input, work with strongly typed members,
+and map values back to their raw form.
 
-It is a runtime alternative to TypeScript `enum` for projects using
-`erasableSyntaxOnly`: no enum syntax, code generation, or reverse-mapping
-conventions are involved.
+It is a runtime alternative to TypeScript `enum`, including for projects using
+`erasableSyntaxOnly`. Members are real symbols created at runtime, with no
+TypeScript enum transform or generated reverse mapping.
 
 ## Why use it?
 
@@ -18,8 +19,10 @@ conventions are involved.
   raw values are inferred from the declaration as literals.
 - **Runtime validation.** `parse`, `unparse`, and `keyOf` reject values that do
   not belong to the enum.
-- **Serialization boundary.** Keep symbols inside the application and convert
-  to and from strings, numbers, bigints, or other raw values at its edges.
+- **Boundary conversion.** Keep symbols in application logic; parse raw values
+  at input boundaries and map members back to raw values for your own
+  serialization.
+- **Zod integration.** Optional support for Zod schemas, allowing parsing and encoding of enum members anywhere inside your Zod schemas.
 - **Discriminated unions.** Symbol members narrow unions in the same way as
   literal strings or numbers.
 - **Iteration.** The object is both array-like and map-like, with frozen arrays
@@ -36,7 +39,7 @@ npm install ts-symbol-enum
 The package is ESM-only and currently requires Node.js 22 or newer and TypeScript 5.9 or newer.
 
 The optional Zod entry point is available as `ts-symbol-enum/zod`. Install Zod
-4.1 or later in the consuming project to use it:
+4.4.0 or later to use it:
 
 ```sh
 npm install zod
@@ -45,6 +48,19 @@ npm install zod
 ```ts
 import { SymbolEnum } from 'ts-symbol-enum/zod';
 ```
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Zod integration](#zod-integration)
+- [Select individual members](#select-individual-members)
+- [Generated types and collections](#generated-types-and-collections)
+- [Discriminated unions](#discriminated-unions)
+- [Raw values of any kind](#raw-values-of-any-kind)
+  - [Representing absence with `undefined`](#representing-absence-with-undefined)
+- [API reference](#api)
+- [Declaration syntax](#declaration-constraints)
+- [Limitations](#limitations)
 
 ## Quick start
 
@@ -104,10 +120,10 @@ const result = Status.zod.safeParse('unknown'); // { success: false, ... }
 const rawStatus = Status.zod.encode(Status.APPROVED); // 'approved'
 ```
 
-`Status.zodValues` is a frozen, null-prototype object with one schema per
-member. Each schema accepts only that exact symbol and preserves its unique
-symbol type. Pipe the codec through one of these schemas to parse a raw value
-and narrow the result to a specific member:
+`Status.zodValues` is a frozen, null-prototype object with one codec per member.
+Each codec accepts that member's raw value and decodes it to the exact symbol,
+preserving its unique symbol type. Use these codecs to narrow a parsed value to
+a specific member:
 
 ```ts
 const EventSchema = z.discriminatedUnion('status', [
@@ -133,7 +149,10 @@ if (event.status === Status.APPROVED) {
 }
 ```
 
-Note that due to limitations in `zod`, `z.discriminatedUnion` cannot be used together with enums which have raw values that are not primitive types or symbols. In such cases, `z.union` can be used instead.
+`z.discriminatedUnion` supports these member codecs when their raw values are
+primitive literals (strings, numbers, bigints, booleans, `null`, or
+`undefined`). Symbols and reference values such as objects use custom schemas,
+which Zod cannot use as discriminators; use `z.union` for those cases.
 
 ## Select individual members
 
@@ -332,6 +351,7 @@ For an enum declared as `Status`, the object contains:
 | `valuesArray` | Frozen tuple of symbols. |
 | `rawValuesArray` | Frozen tuple of raw values. |
 | `entriesArray` | Frozen tuple of `[key, symbol]` entries. |
+| `rawValuesDescription` | Human-readable descriptions of raw values, can be used in validation errors. |
 | `parse(rawValue)` | Return the matching symbol or throw `TypeError`. |
 | `tryParse(rawValue)` | Return the matching symbol or `undefined`. |
 | `isValidValue(rawValue)` | Type guard that checks a raw value. |
@@ -355,8 +375,12 @@ Each entry must be a pair containing:
 1. A class with exactly one `static readonly` property typed as `unique symbol`.
 2. The raw value associated with that member.
 
-Member names must be unique and must not be numeric names. These constraints
-are checked by TypeScript where possible and validated again at runtime.
+TypeScript checks the declaration shape and member-name uniqueness where
+possible. At runtime, the factory checks that each class has exactly one static
+property, and rejects duplicate or integer-like names. Use member names that
+do not collide with the enum's built-in properties or methods (such as `parse`,
+`name`, or `length`), and avoid `__proto__`; those names cannot be exposed as
+members reliably.
 
 ## Why is the declaration syntax so unusual?
 
@@ -365,19 +389,20 @@ that gives every member a distinct, nominal type. However, TypeScript does not
 let a function infer a fresh `unique symbol` type from an ordinary string such
 as `'PENDING'`; a type declaration has to introduce that unique symbol.
 
-The empty class body provides that declaration without creating a class value
-that the library needs to use. Its static property supplies two pieces of
-compile-time information:
+The class is a small metadata carrier, not the enum member itself. Its static
+property declaration supplies two pieces of compile-time information:
 
 - the property name (`PENDING`), which becomes the enum key; and
 - the `unique symbol` type, which becomes the member's precise type.
 
-At runtime, `SymbolEnum` reads the class's static property name and creates the
-actual symbol itself. This keeps the implementation compatible with
+At runtime, `SymbolEnum` reads the class's static property name and creates a
+separate symbol for the actual enum member. The uninitialized static property
+is valid JavaScript class-field syntax after TypeScript erases its type
+annotation, so this works with
 `erasableSyntaxOnly`, which permits type-only constructs to disappear during
 transpilation but rejects TypeScript constructs that require runtime enum
-transformation. In short, the verbose class is a small type-level adapter that
-lets the library provide precise unique-symbol types with no code generation.
+transformation. In short, the verbose class lets the library provide precise
+unique-symbol types without a TypeScript enum transform.
 
 ## Limitations
 
